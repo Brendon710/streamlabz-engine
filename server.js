@@ -3,6 +3,9 @@ const https = require("https");
 const { spawn, execFile } = require("child_process");
 const { URL } = require("url");
 
+process.on("uncaughtException", function (e) { console.error("uncaught:", e && e.message); });
+process.on("unhandledRejection", function (e) { console.error("unhandled:", e && e.message); });
+
 const PORT = process.env.PORT || 10000;
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 const CLIENT_ARGS = ["--extractor-args", "youtube:player_client=default,tv,android_vr,web_safari", "--no-warnings", "--no-playlist"];
@@ -116,8 +119,11 @@ const server = http.createServer(async function (req, res) {
   if (req.method === "OPTIONS") { cors(res); res.writeHead(204); return res.end(); }
   try {
     if (p === "" || p === "/" || p === "/health") {
-      return execFile("yt-dlp", ["--version"], { timeout: 25000 }, function (e, out) {
-        json(res, { ok: !e, engine: "streamlabz-engine", ytdlp: String(out || "").trim(), ffmpeg: true, cached: cache.size });
+      return json(res, { ok: true, engine: "streamlabz-engine", ffmpeg: true, cached: cache.size, uptime: Math.round(process.uptime()) });
+    }
+    if (p === "/version") {
+      return execFile("yt-dlp", ["--version"], { timeout: 20000 }, function (e, out) {
+        json(res, { ok: !e, ytdlp: String(out || "").trim(), err: e ? String(e.message) : null });
       });
     }
     if (p === "/resolve") {
@@ -153,4 +159,4 @@ const server = http.createServer(async function (req, res) {
     return json(res, { ok: false, error: String(e.message).slice(0, 300) }, 500);
   }
 });
-server.listen(PORT, function () { console.log("streamlabz-engine listening on " + PORT); });
+server.listen(PORT, "0.0.0.0", function () { console.log("streamlabz-engine listening on " + PORT + " node " + process.version); });
